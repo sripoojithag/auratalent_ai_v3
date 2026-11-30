@@ -1,0 +1,32 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: auratalent
+  labels:
+    app.kubernetes.io/name: auratalent-ai
+    app.kubernetes.io/part-of: recruitment-platform
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: auratalent-config
+  namespace: auratalent
+data:
+  PORT: "3000"
+  HOST: "0.0.0.0"
+  AI_PROVIDER: "gemini"
+  AI_FALLBACK_PROVIDER: "ollama"
+  OLLAMA_BASE_URL: "http://ollama-service:11434"
+  OLLAMA_CHAT_MODEL: "llama3"
+  OLLAMA_EMBEDDING_MODEL: "nomic-embed-text"
+  TOP_K_RETRIEVAL: "50"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: auratalent-secrets
+  namespace: auratalent
+type: Opaque
+stringData:
+  DATABASE_URL: "postgresql://postgres:auratalent_secure_pass@auratalent-postgres-service:5432/auratalent"
+  GEMINI_API_KEY: "CHANGE_ME_GEMINI_KEY"

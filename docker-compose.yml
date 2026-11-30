@@ -1,0 +1,73 @@
+version: '3.8'
+
+services:
+  # AuraTalent AI Web Gateway & FastAPI Backend
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: auratalent_web
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      - HOST=0.0.0.0
+      - SQL_HOST=db
+      - SQL_PORT=5432
+      - SQL_USER=${DB_USER:-postgres}
+      - SQL_PASSWORD=${DB_PASSWORD:-postgres}
+      - SQL_DB_NAME=${DB_NAME:-auratalent}
+      - DATABASE_URL=postgresql://${DB_USER:-postgres}:${DB_PASSWORD:-postgres}@db:5432/${DB_NAME:-auratalent}
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - AI_PROVIDER=${AI_PROVIDER:-gemini}
+      - AI_FALLBACK_PROVIDER=${AI_FALLBACK_PROVIDER:-ollama}
+      - OLLAMA_BASE_URL=http://ollama:11434
+      - OLLAMA_CHAT_MODEL=llama3
+      - OLLAMA_EMBEDDING_MODEL=nomic-embed-text
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - auratalent_network
+
+  # PostgreSQL with pgvector extension enabled
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: auratalent_db
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_USER=${DB_USER:-postgres}
+      - POSTGRES_PASSWORD=${DB_PASSWORD:-postgres}
+      - POSTGRES_DB=${DB_NAME:-auratalent}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-auratalent}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - auratalent_network
+
+  # Optional Local Ollama Container for Air-gapped / Local inference fallback
+  ollama:
+    image: ollama/ollama:latest
+    container_name: auratalent_ollama
+    restart: unless-stopped
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_models:/root/.ollama
+    networks:
+      - auratalent_network
+
+volumes:
+  postgres_data:
+  ollama_models:
+
+networks:
+  auratalent_network:
+    driver: bridge
